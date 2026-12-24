@@ -1,8 +1,8 @@
-import { useState } from "react";
+import { useState, useEffect } from "react";
 import { Routes, Route, Navigate } from "react-router-dom";
 
-// Point to the hook file inside your contexts folder
-import { useAuth } from "../../hooks/useAuth.js";
+import CurrentUserContext from "../../contexts/CurrentUserContext";
+import ProtectedRoute from "../ProtectedRoute/ProtectedRoute.jsx";
 
 import Main from "../Main/Main";
 import SavedNews from "../SavedNews/SavedNews";
@@ -13,22 +13,28 @@ import Footer from "../Footer/Footer";
 import LoginModal from "../LoginModal/LoginModal";
 import RegisterModal from "../RegisterModal/RegisterModal";
 
-// Correct path and case-sensitivity for your News API utility
-import { searchNews } from "../../utils/newsApi.js";
+// API utilities
+import { searchNews } from "../../utils/NewsAPI.js";
+import { register, authorize, checkToken } from "../../utils/auth.js";
+import {
+  getSavedArticles,
+  saveArticle,
+  deleteArticle,
+} from "../../utils/MainApi.js";
+import "./App.css";
 
 function App() {
-  // --- Destructure Globally Managed Global Auth Context States ---
-  const {
-    isLoggedIn,
-    currentUser,
-    login,
-    logout,
-    isLoading: isAuthLoading,
-  } = useAuth();
+  // --- Global Auth & User State ---
+  const [currentUser, setCurrentUser] = useState(null);
+  const [isLoggedIn, setIsLoggedIn] = useState(false);
+  const [isAuthLoading, setIsAuthLoading] = useState(() =>
+    Boolean(localStorage.getItem("jwt")),
+  );
 
   // --- Core Layout & Search Engine UI State ---
   const [articles, setArticles] = useState([]);
-  const [isLoading, setIsLoading] = useState(false); // Used to track API request pending states
+  const [isNewsLoading, setIsNewsLoading] = useState(false);
+  const [isFormLoading, setIsFormLoading] = useState(false);
   const [hasSearched, setHasSearched] = useState(false);
   const [searchError, setSearchError] = useState("");
   const [visibleCount, setVisibleCount] = useState(3);
@@ -36,34 +42,59 @@ function App() {
   // --- Structural Context Modals Layer ---
   const [isLoginModalOpen, setIsLoginModalOpen] = useState(false);
   const [isRegisterModalOpen, setIsRegisterModalOpen] = useState(false);
-  const [isRegistrationSuccess, setIsRegistrationSuccess] = useState(false); // Added for the registration success view
-  const [serverError, setServerError] = useState(""); // Added to pass down server exception details if needed
+  const [isRegistrationSuccess, setIsRegistrationSuccess] = useState(false);
+  const [serverError, setServerError] = useState("");
 
-  // --- Local UI Storage for Saved Cards Persistence Layer ---
+  // --- Saved Cards Persistence Layer ---
   const [savedArticles, setSavedArticles] = useState([]);
   const [currentKeyword, setCurrentKeyword] = useState("");
 
+  // --- Check JWT in localStorage on Initial Load (GET /users/me & GET /articles) ---
+  useEffect(() => {
+    const token = localStorage.getItem("jwt");
+    if (!token) return;
+
+    Promise.all([checkToken(token), getSavedArticles(token)])
+      .then(([userData, userArticles]) => {
+        setCurrentUser(userData);
+        setIsLoggedIn(true);
+        setSavedArticles(userArticles);
+      })
+      .catch((err) => {
+        console.error("Session verification failed:", err);
+        localStorage.removeItem("jwt");
+        setIsLoggedIn(false);
+        setCurrentUser(null);
+      })
+      .finally(() => {
+        setIsAuthLoading(false);
+      });
+  }, []);
+
   // --- Modal Navigation State Controls ---
   const handleSignInClick = () => {
+    setServerError("");
     setIsRegistrationSuccess(false);
     setIsRegisterModalOpen(false);
     setIsLoginModalOpen(true);
   };
 
   const handleRegisterClick = () => {
+    setServerError("");
     setIsLoginModalOpen(false);
     setIsRegisterModalOpen(true);
   };
 
   const closeAllModals = () => {
+    setServerError("");
     setIsLoginModalOpen(false);
     setIsRegisterModalOpen(false);
     setIsRegistrationSuccess(false);
   };
 
-  // --- API Search Handling Core Logic ---
+  // --- NewsAPI Search Handler ---
   const handleSearchSubmit = (keyword) => {
-    setIsLoading(true);
+    setIsNewsLoading(true);
     setHasSearched(true);
     setSearchError("");
     setArticles([]);
@@ -74,10 +105,14 @@ function App() {
       .then((data) => {
         if (data.articles) {
           const mappedArticles = data.articles.map((apiArticle) => {
-            const isAlreadySaved = savedArticles.some(
-              (saved) => saved.url === apiArticle.url,
+            const matchedSaved = savedArticles.find(
+              (saved) => (saved.link || saved.url) === apiArticle.url,
             );
-            return { ...apiArticle, isSaved: isAlreadySaved };
+            return {
+              ...apiArticle,
+              isSaved: Boolean(matchedSaved),
+              _id: matchedSaved?._id,
+            };
           });
           setArticles(mappedArticles);
         }
@@ -89,7 +124,7 @@ function App() {
         );
       })
       .finally(() => {
-        setIsLoading(false);
+        setIsNewsLoading(false);
       });
   };
 
@@ -99,12 +134,29 @@ function App() {
   };
 
   const handleCardDelete = (card) => {
-    setSavedArticles((prev) => prev.filter((item) => item.url !== card.url));
-    setArticles((prev) =>
-      prev.map((item) =>
-        item.url === card.url ? { ...item, isSaved: false } : item,
-      ),
+    const token = localStorage.getItem("jwt");
+    const targetUrl = card.link || card.url;
+    const savedMatch = savedArticles.find(
+      (item) => (item.link || item.url) === targetUrl,
     );
+    const articleId = card._id || savedMatch?._id;
+
+    if (!token || !articleId) return;
+
+    deleteArticle(articleId, token)
+      .then(() => {
+        setSavedArticles((prev) =>
+          prev.filter((item) => item._id !== articleId),
+        );
+        setArticles((prev) =>
+          prev.map((item) =>
+            item.url === targetUrl
+              ? { ...item, isSaved: false, _id: undefined }
+              : item,
+          ),
+        );
+      })
+      .catch((err) => console.error("Failed to delete article:", err));
   };
 
   const handleCardSave = (card) => {
@@ -112,130 +164,179 @@ function App() {
       handleSignInClick();
       return;
     }
+
     if (card.isSaved) {
       handleCardDelete(card);
       return;
     }
-    const cardWithMeta = {
+
+    const token = localStorage.getItem("jwt");
+    if (!token) return;
+
+    const articlePayload = {
       ...card,
-      isSaved: true,
       keyword: currentKeyword || "General",
     };
-    setSavedArticles((prev) => [cardWithMeta, ...prev]);
-    setArticles((prev) =>
-      prev.map((item) =>
-        item.url === card.url ? { ...item, isSaved: true } : item,
-      ),
-    );
+
+    saveArticle(articlePayload, token)
+      .then((createdArticle) => {
+        setSavedArticles((prev) => [createdArticle, ...prev]);
+        setArticles((prev) =>
+          prev.map((item) =>
+            item.url === card.url
+              ? { ...item, isSaved: true, _id: createdArticle._id }
+              : item,
+          ),
+        );
+      })
+      .catch((err) => console.error("Failed to save article:", err));
   };
 
-  // --- Handle Context Action Mapping Pipelines ---
+  // --- Asynchronous Login & Registration Handlers ---
   const handleLoginSubmit = (values) => {
-    setIsLoading(true);
+    setIsFormLoading(true);
     setServerError("");
-    // Simulating an asynchronous network callback action
-    setTimeout(() => {
-      login(
-        { name: "Explorer", email: values.email, password: values.password },
-        "simulated-session-web-token",
-      );
-      setIsLoading(false);
-      closeAllModals();
-    }, 1000);
+
+    authorize({ email: values.email, password: values.password })
+      .then((res) => {
+        if (res.token) {
+          localStorage.setItem("jwt", res.token);
+          return Promise.all([
+            checkToken(res.token),
+            getSavedArticles(res.token),
+          ]);
+        }
+        return Promise.reject("No token received from server");
+      })
+      .then(([userData, userArticles]) => {
+        setCurrentUser(userData);
+        setIsLoggedIn(true);
+        setSavedArticles(userArticles);
+        closeAllModals();
+      })
+      .catch((err) => {
+        console.error("Login failed:", err);
+        setServerError("Incorrect email or password");
+      })
+      .finally(() => {
+        setIsFormLoading(false);
+      });
   };
 
-  const handleRegisterSubmit = () => {
-    setIsLoading(true);
+  const handleRegisterSubmit = (values) => {
+    setIsFormLoading(true);
     setServerError("");
-    // Simulating an asynchronous registration callback action
-    setTimeout(() => {
-      // Toggle successful registration state view flag
-      setIsRegistrationSuccess(true);
-      setIsLoading(false);
-    }, 1000);
+
+    register({
+      name: values.name,
+      email: values.email,
+      password: values.password,
+    })
+      .then(() => {
+        setIsRegisterModalOpen(false);
+        setIsRegistrationSuccess(true);
+      })
+      .catch((err) => {
+        console.error("Registration failed:", err);
+        setServerError("This email is already unavailable or invalid");
+      })
+      .finally(() => {
+        setIsFormLoading(false);
+      });
   };
 
   const handleLogoutClick = () => {
-    logout();
+    localStorage.removeItem("jwt");
+    setIsLoggedIn(false);
+    setCurrentUser(null);
     setSavedArticles([]);
+    setArticles((prev) =>
+      prev.map((item) => ({ ...item, isSaved: false, _id: undefined })),
+    );
   };
 
   if (isAuthLoading) {
-    return <div className="loading-screen">Loading layout...</div>;
+    return <div className="page__loading">Loading layout...</div>;
   }
 
   return (
-    <div className="page">
-      <Header
-        isLoggedIn={isLoggedIn}
-        userName={currentUser?.name}
-        onLogoutClick={handleLogoutClick}
-        onSignInClick={handleSignInClick}
-      />
-
-      <Routes>
-        <Route
-          path="/"
-          element={
-            <Main
-              onSearchSubmit={handleSearchSubmit}
-              onShowMore={handleShowMore}
-              cards={articles}
-              isLoading={isLoading}
-              hasSearched={hasSearched}
-              searchError={searchError}
-              visibleCount={visibleCount}
-              onCardSave={handleCardSave}
-              onCardDelete={handleCardDelete}
-              isLoggedIn={isLoggedIn}
-              onAuthModalOpen={handleSignInClick}
-            />
-          }
+    <CurrentUserContext.Provider value={currentUser}>
+      <div className="page">
+        <Header
+          isLoggedIn={isLoggedIn}
+          userName={currentUser?.name}
+          onLogoutClick={handleLogoutClick}
+          onSignInClick={handleSignInClick}
         />
 
-        <Route
-          path="/saved-news"
-          element={
-            isLoggedIn ? (
-              <SavedNews
-                savedCards={savedArticles}
+        <Routes>
+          <Route
+            path="/"
+            element={
+              <Main
+                onSearchSubmit={handleSearchSubmit}
+                onShowMore={handleShowMore}
+                cards={articles}
+                isLoading={isNewsLoading}
+                hasSearched={hasSearched}
+                searchError={searchError}
+                visibleCount={visibleCount}
+                onCardSave={handleCardSave}
                 onCardDelete={handleCardDelete}
                 isLoggedIn={isLoggedIn}
-                currentUser={currentUser}
+                onAuthModalOpen={handleSignInClick}
               />
-            ) : (
-              <Navigate to="/" replace />
-            )
-          }
-        />
-      </Routes>
+            }
+          />
 
-      <Footer />
+          <Route
+            path="/saved-news"
+            element={
+              <ProtectedRoute
+                isLoggedIn={isLoggedIn}
+                onOpenAuthModal={handleSignInClick}
+              >
+                <SavedNews
+                  savedCards={savedArticles}
+                  onCardDelete={handleCardDelete}
+                  isLoggedIn={isLoggedIn}
+                  currentUser={currentUser}
+                />
+              </ProtectedRoute>
+            }
+          />
 
-      {/* --- Overlay Modals Injection Layer --- */}
-      {isLoginModalOpen && (
-        <LoginModal
-          isOpen={isLoginModalOpen}
-          onClose={closeAllModals}
-          onSubmit={handleLoginSubmit}
-          onRedirectClick={handleRegisterClick}
-          isLoading={isLoading}
-        />
-      )}
+          <Route path="*" element={<Navigate to="/" replace />} />
+        </Routes>
 
-      {(isRegisterModalOpen || isRegistrationSuccess) && (
-        <RegisterModal
-          isOpen={isRegisterModalOpen || isRegistrationSuccess}
-          onClose={closeAllModals}
-          onRegister={handleRegisterSubmit}
-          handleAltClick={handleSignInClick}
-          onSignInLinkClick={handleSignInClick}
-          isRegistrationSuccess={isRegistrationSuccess}
-          serverError={serverError}
-          isLoading={isLoading}
-        />
-      )}
-    </div>
+        <Footer />
+
+        {/* --- Overlay Modals Injection Layer --- */}
+        {isLoginModalOpen && (
+          <LoginModal
+            isOpen={isLoginModalOpen}
+            onClose={closeAllModals}
+            onSubmit={handleLoginSubmit}
+            onRedirectClick={handleRegisterClick}
+            isLoading={isFormLoading}
+            serverError={serverError}
+          />
+        )}
+
+        {(isRegisterModalOpen || isRegistrationSuccess) && (
+          <RegisterModal
+            isOpen={isRegisterModalOpen || isRegistrationSuccess}
+            onClose={closeAllModals}
+            onRegister={handleRegisterSubmit}
+            handleAltClick={handleSignInClick}
+            onSignInLinkClick={handleSignInClick}
+            isRegistrationSuccess={isRegistrationSuccess}
+            serverError={serverError}
+            isLoading={isFormLoading}
+          />
+        )}
+      </div>
+    </CurrentUserContext.Provider>
   );
 }
 
