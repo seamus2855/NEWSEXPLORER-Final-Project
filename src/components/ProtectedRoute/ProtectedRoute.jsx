@@ -1,7 +1,13 @@
-// src/components/ProtectedRoute/ProtectedRoute.jsx
+import { useEffect } from "react";
 import { Navigate } from "react-router-dom";
 
-function ProtectedRoute({ isLoggedIn, children }) {
+function ProtectedRoute({ isLoggedIn, onOpenAuthModal, children }) {
+  useEffect(() => {
+    if (!isLoggedIn && onOpenAuthModal) {
+      onOpenAuthModal();
+    }
+  }, [isLoggedIn, onOpenAuthModal]);
+
   // If the user is not authenticated, redirect them to the home page securely
   if (!isLoggedIn) {
     return <Navigate to="/" replace />;
