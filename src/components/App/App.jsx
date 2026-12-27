@@ -14,7 +14,7 @@ import LoginModal from "../LoginModal/LoginModal";
 import RegisterModal from "../RegisterModal/RegisterModal";
 
 // API utilities
-import { searchNews } from "../../utils/NewsAPI.js";
+import { searchNews } from "../../utils/NewsApi.js";
 import { register, authorize, checkToken } from "../../utils/auth.js";
 import {
   getSavedArticles,
