@@ -17,6 +17,6 @@ export default defineConfig(() => {
   return {
     plugins: [react()],
     customLogger: logger,
-    base: "/NEWSEXPLORER-Final-Project/",
+    base: "/",
   };
 });

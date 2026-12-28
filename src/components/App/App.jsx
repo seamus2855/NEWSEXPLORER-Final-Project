@@ -316,8 +316,8 @@ function App() {
           <LoginModal
             isOpen={isLoginModalOpen}
             onClose={closeAllModals}
-            onSubmit={handleLoginSubmit}
-            onRedirectClick={handleRegisterClick}
+            onLogin={handleLoginSubmit}
+            handleAltClick={handleRegisterClick}
             isLoading={isFormLoading}
             serverError={serverError}
           />
@@ -336,8 +336,7 @@ function App() {
           />
         )}
       </div>
-    </CurrentUserContext.Provider>
-  );
+</CurrentUserContext.Provider>
+);
 }
-
 export default App;
