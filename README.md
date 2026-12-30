@@ -1,66 +1,58 @@
-# NewsExplorer — Final Project
+# NewsExplorer - Final Project
 
-An interactive, responsive single-page news aggregation search engine application built with React and Vite. Users can query worldwide news topics using the NewsAPI system, read articles, and securely authenticate simulated profiles to manage saved bookmark structures.
+NewsExplorer is an interactive, responsive single-page news aggregation web application built with React and Vite, paired with a custom Node.js/Express back-end API. Users can search for recent news articles across any topic using NewsAPI, create an account, log in, and save or manage their favorite articles in a personal profile.
 
-## 🔗 Project Links
+## Project Links
+- **Live Frontend App (Google Cloud Run):** https://newsexplorer-frontend-847644212119.us-east1.run.app
+- **Live Backend API (Google Cloud Run):** https://newsexplorer-api-847644212119.us-east1.run.app
+- **Project Repository:** https://github.com/seamus2855/NEWSEXPLORER-Final-Project
+- **Video Demo (Loom):** https://loom.com/share/1b23e2911c21477c829fc65326e934c4
 
-*   **Live Deployment (GitHub Pages):** [https://seamus2855.github.io/NEWSEXPLORER-Final-Project](https://YOUR_GITHUB_USERNAME.github.io/NEWSEXPLORER-Final-Project)
-*   **Project Repository:** [https://github.com/seamus2855/NEWSEXPLORER-Final-Project](https://github.com/seamus2855/NEWSEXPLORER-Final-Project)
-*   **Project Video Demonstration (Loom):** [https://www.loom.com/share/1b23e2911c21477c829fc65326e934c4](https://www.loom.com/share/1b23e2911c21477c829fc65326e934c4)
+## Technologies Used
+- **Frontend:** React 19, React Router v7, JavaScript (ES6+), HTML5, CSS3 (BEM methodology)
+- **Backend:** Node.js, Express.js, MongoDB / Mongoose, JWT Authentication
+- **Build Tool & Linting:** Vite, ESLint
+- **External API:** NewsAPI
+- **Cloud & Deployment:** Google Cloud Run, Docker, GitHub
 
----
+## How to Download & Start Locally
 
-## 🛠️ Infrastructure & Tech Stack
-
-*   **Frontend Library:** React 19 (Functional architecture with custom Hooks and Context Providers)
-*   **Build Utility & Local Server:** Vite 8 (Configured with optimized single-page asset pipelines)
-*   **Routing Architecture:** React Router v7 (`HashRouter`/`BrowserRouter` layout switching)
-*   **Data Integration:** NewsAPI Proxy Services (`https://nomoreparties.co`)
-*   **Code Verification:** ESLint 10 (Strict validation configuration matching code quality policies)
-
----
-
-## 📥 Local Installation and Execution Instructions
-
-Follow these instructions to run the application workspace inside your local development environment:
-
-1. **Clone the project repository branch:**
+1. **Clone the repository:**
    ```bash
-   git clone https://github.com
+   git clone https://github.com/seamus2855/NEWSEXPLORER-Final-Project.git
    cd NEWSEXPLORER-Final-Project
    ```
 
-2. **Install the node module packages:**
+2. **Install dependencies:**
    ```bash
    npm install
    ```
 
-3. **Verify code quality benchmarks (Run the Linter):**
-   ```bash
-   npm run lint
+3. **Configure environment variables:**
+   Create a `.env` file in the root directory and configure your API base URL and NewsAPI key:
+   ```env
+   VITE_API_URL=http://localhost:3001
+   VITE_NEWS_API_KEY=your_news_api_key_here
    ```
 
-4. **Initialize the local Vite development server:**
+4. **Start the local development server:**
    ```bash
    npm run dev
    ```
-   *Open the printed local network loopback address (typically `http://localhost:5173`) inside your browser window.*
+   Open the local URL displayed in your terminal (typically `http://localhost:5173`) to view the application in your browser. *(If running the back-end locally as well, start it with `npm run dev` or `npm run start` inside your back-end folder.)*
 
-5. **Compile a production build manually:**
+## How to Build & Deploy (Google Cloud Run)
+
+1. **Create a production build:**
    ```bash
    npm run build
    ```
+   This compiles the application into the `dist/` directory.
 
----
-
-## 🔒 Environment Variable Configuration
-
-The application uses a conditional module checking routine inside `src/utils/constants.js` to automatically redirect endpoints based on the deployment target environment:
-
-```javascript
-const IS_PRODUCTION = import.meta.env.MODE === 'production';
-
-export const NEWS_API_BASE_URL = IS_PRODUCTION 
-  ? 'https://nomoreparties.co' 
-  : 'https://newsapi.org';
-```
+2. **Deploy to Google Cloud Run:**
+   Authenticate with the Google Cloud CLI, select your project, and deploy directly from source:
+   ```bash
+   gcloud auth login
+   gcloud config set project YOUR_PROJECT_ID
+   gcloud run deploy newsexplorer-frontend --source . --region us-east1 --allow-unauthenticated
+   ```

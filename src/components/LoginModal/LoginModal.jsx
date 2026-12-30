@@ -3,8 +3,16 @@ import { useFormAndValidation } from "../../hooks/useFormAndValidation";
 import ModalWithForm from "../ModalWithForm/ModalWithForm";
 import "./LoginModal.css";
 
-function LoginModal({ isOpen, onClose, onRedirectClick, onSubmit, isLoading }) {
-  const { values, handleChange, errors, isValid, resetForm } = useFormAndValidation();
+function LoginModal({
+  isOpen,
+  onClose,
+  handleAltClick,
+  onLogin,
+  isLoading,
+  serverError,
+}) {
+  const { values, handleChange, errors, isValid, resetForm } =
+    useFormAndValidation();
 
   useEffect(() => {
     if (isOpen) {
@@ -14,8 +22,11 @@ function LoginModal({ isOpen, onClose, onRedirectClick, onSubmit, isLoading }) {
 
   const handleSubmit = (e) => {
     e.preventDefault();
-    if (isValid && !isLoading) {
-      onSubmit(values);
+    if (isValid && typeof onLogin === "function") {
+      onLogin({
+        email: values.email,
+        password: values.password,
+      });
     }
   };
 
@@ -29,56 +40,76 @@ function LoginModal({ isOpen, onClose, onRedirectClick, onSubmit, isLoading }) {
       buttonText={isLoading ? "Signing in..." : "Sign in"}
       isButtonDisabled={!isValid || isLoading}
       redirectText="Sign up"
-      onRedirectClick={onRedirectClick}
+      onRedirectClick={handleAltClick}
     >
+      {/* Email input field */}
       <div className="modal__label-container">
-        <label htmlFor="login-email" className="modal__label">
+        <label className="modal__label" htmlFor="login-email">
           Email
         </label>
         <input
           id="login-email"
           type="email"
           name="email"
-          className={`modal__input ${errors.email ? "modal__input_type_error" : ""}`}
+          className={`modal__input ${
+            errors.email ? "modal__input--type-error" : ""
+          }`}
           placeholder="Enter email"
+          required
           value={values.email || ""}
           onChange={handleChange}
-          disabled={isLoading}
-          required
+          aria-invalid={!!errors.email}
+          aria-describedby={errors.email ? "login-email-error" : undefined}
         />
         <span
+          id="login-email-error"
           className={`modal__error-message ${
-            errors.email ? "modal__error-message_visible" : ""
+            errors.email ? "modal__error-message--visible" : ""
           }`}
         >
           {errors.email}
         </span>
       </div>
 
+      {/* Password input field */}
       <div className="modal__label-container">
-        <label htmlFor="login-password" className="modal__label">
+        <label className="modal__label" htmlFor="login-password">
           Password
         </label>
         <input
           id="login-password"
           type="password"
           name="password"
-          className={`modal__input ${errors.password ? "modal__input_type_error" : ""}`}
+          className={`modal__input ${
+            errors.password ? "modal__input--type-error" : ""
+          }`}
           placeholder="Enter password"
+          required
+          minLength="4"
           value={values.password || ""}
           onChange={handleChange}
-          minLength="4"
-          disabled={isLoading}
-          required
+          aria-invalid={!!errors.password}
+          aria-describedby={errors.password ? "login-password-error" : undefined}
         />
         <span
+          id="login-password-error"
           className={`modal__error-message ${
-            errors.password ? "modal__error-message_visible" : ""
+            errors.password ? "modal__error-message--visible" : ""
           }`}
         >
           {errors.password}
         </span>
       </div>
+
+      {/* Server error message */}
+      {serverError && (
+        <span
+          className="modal__error-message modal__error-message--server"
+          role="alert"
+        >
+          {serverError}
+        </span>
+      )}
     </ModalWithForm>
   );
 }
