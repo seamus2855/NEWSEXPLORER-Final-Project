@@ -19,7 +19,7 @@ NewsExplorer is an interactive, responsive single-page news aggregation web appl
 
 1. **Clone the repository:**
    ```bash
-   git clone https://github.com
+   git clone https://github.com/seamus2855/NEWSEXPLORER-Final-Project.git
    cd NEWSEXPLORER-Final-Project
    ```
 
