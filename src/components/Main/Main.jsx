@@ -1,7 +1,7 @@
 import "./Main.css";
 import SearchForm from "../SearchForm/SearchForm";
 import NewsCardList from "../NewsCardList/NewsCardList";
-import About from "../About/About";
+import AboutAuthor from "../About/About";
 import Preloader from "../Preloader/Preloader";
 
 function Main({
@@ -27,7 +27,6 @@ function Main({
         <section className="main__results-container main__results-container--status">
           <div className="main__loader-container">
             <Preloader />
-            <p className="main__status-text">Searching for news...</p>
           </div>
         </section>
       )}
@@ -83,7 +82,7 @@ function Main({
       )}
 
       {/* Static About Author section */}
-      <About />
+      <AboutAuthor />
     </main>
   );
 }

@@ -96,6 +96,7 @@
 .navigation__logout-icon {
   width: 24px;
   height: 24px;
+  flex-shrink: 0;
   display: block;
 }
 
@@ -230,11 +231,6 @@
   .navigation--theme-light.navigation--opened .navigation__btn {
     color: #1a1b22;
     border-color: #1a1b22;
-  }
-
-  /* Keep logout icon visible inside the white mobile drawer */
-  .navigation--theme-light.navigation--opened .navigation__logout-icon {
-    filter: invert(1);
   }
 
   .navigation__item {

@@ -1,6 +1,5 @@
 import "./AboutAuthor.css";
-// FIXED: Corrected relative import paths to locate your assets folder inside the src directory
-import authorPhoto from "../../images/about-author.svg";
+import authorPhoto from "../../images/author-avatar.png";
 
 function AboutAuthor() {
   return (
